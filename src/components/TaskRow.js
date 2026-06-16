@@ -7,8 +7,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-const TaskRow = ({ task, onPress, onToggle }) => {
+const TaskRow = ({ task, onPress, onToggle, onDelete }) => {
   const isCompleted = task.status === 'Completada' || task.completed;
+  const assignedName = task.assigned_to || task.assignedTo || 'Por definir';
 
   return (
     <TouchableOpacity
@@ -24,22 +25,32 @@ const TaskRow = ({ task, onPress, onToggle }) => {
           <View style={styles.responsibleContainer}>
             <Ionicons name="person-outline" size={14} color="#A0A0A0" />
             <Text style={styles.assignedTo}>
-              {task.assignedTo}
+              {assignedName}
             </Text>
           </View>
         </View>
 
-        <TouchableOpacity 
-          style={styles.statusButton} 
-          onPress={onToggle}
-          activeOpacity={0.6}
-        >
-          {isCompleted ? (
-            <Ionicons name="checkmark-circle" size={28} color="#10B981" />
-          ) : (
-            <Ionicons name="time-outline" size={28} color="#F59E0B" />
-          )}
-        </TouchableOpacity>
+        <View style={styles.buttonGroup}>
+          <TouchableOpacity 
+            style={styles.statusButton} 
+            onPress={onToggle}
+            activeOpacity={0.6}
+          >
+            {isCompleted ? (
+              <Ionicons name="checkmark-circle" size={28} color="#10B981" />
+            ) : (
+              <Ionicons name="time-outline" size={28} color="#F59E0B" />
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={styles.deleteButton} 
+            onPress={onDelete}
+            activeOpacity={0.6}
+          >
+            <Ionicons name="trash-outline" size={24} color="#EF4444" />
+          </TouchableOpacity>
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -84,8 +95,16 @@ const styles = StyleSheet.create({
     color: '#A0A0A0',
     marginLeft: 6,
   },
+  buttonGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   statusButton: {
     padding: 4,
+  },
+  deleteButton: {
+    padding: 4,
+    marginLeft: 10,
   },
 });
 

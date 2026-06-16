@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -14,60 +14,95 @@ import {
 } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import { Ionicons } from '@expo/vector-icons';
+import { supabase } from '../services/supabaseClient';
 import TaskRow from '../components/TaskRow';
 
 const { width } = Dimensions.get('window');
 
-const initialTasks = [
-  { id: '1', title: 'Planificación trimestral', assignedTo: 'Alejandro', status: 'Pendiente', date: '2026-06-15' },
-  { id: '2', title: 'Auditoría de sistemas', assignedTo: 'Alicia', status: 'En progreso', date: '2026-06-15' },
-  { id: '3', title: 'Mantenimiento preventivo', assignedTo: 'Angel', status: 'Completada', date: '2026-06-16' },
-  { id: '4', title: 'Capacitación de personal', assignedTo: 'Jesus', status: 'Pendiente', date: '2026-06-15' },
-];
-
 const TaskListScreen = ({ navigation }) => {
-  const [tasks, setTasks] = useState(initialTasks);
+  const [tasks, setTasks] = useState([]);
   const [newTaskTitle, setNewTaskTitle] = useState('');
-  const [selectedDate, setSelectedDate] = useState('2026-06-15');
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [isLoading, setIsLoading] = useState(false);
 
-  const filteredTasks = tasks.filter(t => t.date === selectedDate);
-  const completedTasks = filteredTasks.filter(t => t.status === 'Completada' || t.completed);
-  const progress = filteredTasks.length > 0 ? (completedTasks.length / filteredTasks.length) : 0;
+  useEffect(() => {
+    fetchTasks();
+  }, []);
 
-  const handleAddTask = () => {
+  const fetchTasks = async () => {
+    setIsLoading(true);
+    const { data, error } = await supabase
+      .from('tasks')
+      .select('*')
+      .order('created_at', { ascending: false });
+    
+    if (error) {
+      console.error('Error fetching tasks:', error);
+    } else {
+      setTasks(data || []);
+    }
+    setIsLoading(false);
+  };
+
+  const handleAddTask = async () => {
     if (newTaskTitle.trim()) {
       setIsLoading(true);
-      setTimeout(() => {
-        const newTask = {
-          id: Math.random().toString(),
-          title: newTaskTitle,
-          assignedTo: 'Por definir',
-          status: 'Pendiente',
-          date: selectedDate,
-          completed: false,
-        };
-        setTasks(prev => [newTask, ...prev]);
+      const { error } = await supabase
+        .from('tasks')
+        .insert([{ 
+          title: newTaskTitle, 
+          date: selectedDate, 
+          assigned_to: 'Por definir',
+          completed: false 
+        }]);
+      
+      if (error) {
+        console.error('Error adding task:', error);
+      } else {
         setNewTaskTitle('');
-        setIsLoading(false);
+        await fetchTasks();
         Keyboard.dismiss();
-      }, 800);
+      }
+      setIsLoading(false);
     }
   };
 
-  const toggleTask = (id) => {
-    setTasks(prev => prev.map(task => 
-      task.id === id 
-        ? { ...task, completed: !task.completed, status: !task.completed ? 'Completada' : 'Pendiente' } 
-        : task
-    ));
+  const toggleTask = async (id, currentState) => {
+    const { error } = await supabase
+      .from('tasks')
+      .update({ completed: !currentState })
+      .eq('id', id);
+    
+    if (error) {
+      console.error('Error toggling task:', error);
+    } else {
+      await fetchTasks();
+    }
   };
+
+  const deleteTask = async (id) => {
+    const { error } = await supabase
+      .from('tasks')
+      .delete()
+      .eq('id', id);
+    
+    if (error) {
+      console.error('Error deleting task:', error);
+    } else {
+      await fetchTasks();
+    }
+  };
+
+  const filteredTasks = tasks.filter(t => t.date === selectedDate);
+  const completedTasks = filteredTasks.filter(t => t.completed);
+  const progress = filteredTasks.length > 0 ? (completedTasks.length / filteredTasks.length) : 0;
 
   const renderItem = ({ item }) => (
     <TaskRow 
       task={item} 
       onPress={() => navigation.navigate('Detalles', { task: item })}
-      onToggle={() => toggleTask(item.id)}
+      onToggle={() => toggleTask(item.id, item.completed)}
+      onDelete={() => deleteTask(item.id)}
     />
   );
 
@@ -146,7 +181,7 @@ const TaskListScreen = ({ navigation }) => {
         <FlatList
           data={filteredTasks}
           renderItem={renderItem}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => item.id.toString()}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listPadding}
           ListEmptyComponent={
@@ -155,6 +190,8 @@ const TaskListScreen = ({ navigation }) => {
               <Text style={styles.emptyText}>No hay tareas programadas</Text>
             </View>
           }
+          onRefresh={fetchTasks}
+          refreshing={isLoading}
         />
       </View>
     </SafeAreaView>

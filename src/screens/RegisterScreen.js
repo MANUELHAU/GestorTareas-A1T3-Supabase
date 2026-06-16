@@ -12,6 +12,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { supabase } from '../services/supabaseClient';
 
 const RegisterScreen = ({ navigation }) => {
   const [nombre, setNombre] = useState('');
@@ -20,7 +21,7 @@ const RegisterScreen = ({ navigation }) => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     if (!nombre || !correo || !password || !confirmPassword) {
       setErrorMessage('Todos los campos son obligatorios');
       return;
@@ -31,9 +32,29 @@ const RegisterScreen = ({ navigation }) => {
       return;
     }
 
-    setErrorMessage('');
-    // Aquí iría la lógica de registro con Firebase u otro servicio
-    navigation.replace('Inicio');
+    try {
+      setErrorMessage('');
+      const { data, error } = await supabase.auth.signUp({
+        email: correo,
+        password: password,
+        options: {
+          data: {
+            full_name: nombre,
+          },
+        },
+      });
+
+      if (error) {
+        setErrorMessage(error.message);
+        return;
+      }
+
+      if (data) {
+        navigation.replace('Inicio');
+      }
+    } catch (error) {
+      setErrorMessage('Ocurrió un error inesperado');
+    }
   };
 
   return (

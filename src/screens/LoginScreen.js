@@ -11,14 +11,21 @@ import {
   StatusBar,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { supabase } from '../services/supabaseClient';
 
 const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (email.trim() && password.trim()) {
-      navigation.replace('Inicio');
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      
+      if (error) {
+        alert(error.message);
+      } else {
+        navigation.replace('Inicio');
+      }
     } else {
       alert('Por favor, ingrese sus credenciales.');
     }
